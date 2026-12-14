@@ -319,3 +319,36 @@ func TestParseFramesRepeatable(t *testing.T) {
 		t.Error("parsing mutated the embedded animation source")
 	}
 }
+
+func TestModelUpdate_SpaceCannotResumeUndersizedWindow(t *testing.T) {
+	for _, size := range []tea.WindowSizeMsg{
+		{Width: minWindowWidth - 1, Height: minWindowHeight},
+		{Width: minWindowWidth, Height: minWindowHeight - 1},
+	} {
+		model := NewDefaultModel()
+		updated, _ := model.Update(size)
+		model = updated.(Model)
+		frame := model.currentFrame
+		for press := 0; press < 3; press++ {
+			updated, cmd := model.Update(tea.KeyPressMsg{Code: tea.KeySpace})
+			model = updated.(Model)
+			if !model.paused || !model.tooSmall || cmd != nil {
+				t.Fatalf("space resumed undersized playback: paused=%v, tooSmall=%v, command=%v", model.paused, model.tooSmall, cmd != nil)
+			}
+			updated, cmd = model.Update(TickMsg{})
+			model = updated.(Model)
+			if model.currentFrame != frame || cmd != nil {
+				t.Fatal("pending tick advanced undersized playback")
+			}
+		}
+		updated, cmd := model.Update(tea.WindowSizeMsg{Width: minWindowWidth, Height: minWindowHeight})
+		model = updated.(Model)
+		if model.paused || model.tooSmall || cmd == nil {
+			t.Fatal("valid resize did not resume playback")
+		}
+		updated, _ = model.Update(TickMsg{})
+		if updated.(Model).currentFrame != frame+1 {
+			t.Fatal("playback did not advance after resize")
+		}
+	}
+}

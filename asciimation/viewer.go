@@ -188,6 +188,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			num, _ := strconv.Atoi(msg.String())
 			m.currentFrame = (len(frameSet) - 1) * num / 10
 		case "space":
+			if m.tooSmall {
+				break
+			}
 			m.paused = !m.paused
 			if !m.paused {
 				return m, m.tick()
