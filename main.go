@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"os/signal"
 	"runtime/debug"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -54,6 +56,10 @@ type serverConfig struct {
 	hostKeyPath string
 }
 
+func (config serverConfig) address() string {
+	return net.JoinHostPort(config.host, strconv.Itoa(config.port))
+}
+
 func main() {
 	if err := fang.Execute(context.Background(), newRootCommand()); err != nil {
 		log.Fatalln(err)
@@ -84,7 +90,7 @@ func newRootCommand() *cobra.Command {
 
 func runServer(config serverConfig) error {
 	server, err := wish.NewServer(
-		wish.WithAddress(fmt.Sprintf("%s:%d", config.host, config.port)),
+		wish.WithAddress(config.address()),
 		wish.WithHostKeyPath(config.hostKeyPath),
 		wish.WithMiddleware(
 			bm.Middleware(teaHandler),
@@ -100,7 +106,7 @@ func runServer(config serverConfig) error {
 	signal.Notify(done, os.Interrupt, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(done)
 
-	log.Printf("Starting SSH server on %s:%d", config.host, config.port)
+	log.Printf("Starting SSH server on %s", config.address())
 	go func() {
 		if serveErr := server.ListenAndServe(); serveErr != nil && !errors.Is(serveErr, ssh.ErrServerClosed) {
 			log.Printf("server error: %v", serveErr)
